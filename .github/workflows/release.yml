@@ -34,3 +34,29 @@ jobs:
           awk -v v="${GITHUB_REF_NAME#v}" '/^## /{on=index($0,"## " v)==1; next} on' CHANGELOG.md >notes.md
           gh release create "$GITHUB_REF_NAME" --verify-tag --title "patchtide $GITHUB_REF_NAME" \
             --notes-file notes.md dist/*.tar.gz dist/checksums.txt install.sh
+
+  # Install the published release the way the README describes it.
+  install:
+    needs: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: debian:13
+            prepare: apt-get update -q && apt-get install -y -q curl ca-certificates
+          - image: rockylinux:9
+            prepare: "true"
+          - image: alpine:3.22
+            prepare: "true"
+    steps:
+      - run: >
+          docker run --rm -e PATCHTIDE_VERSION="$GITHUB_REF_NAME" ${{ matrix.image }} sh -c
+          '${{ matrix.prepare }}
+          && url=https://github.com/saman-ab/patchtide/releases/download/$PATCHTIDE_VERSION/install.sh
+          && { curl -fsSLo install.sh "$url" || wget -qO install.sh "$url"; }
+          && sh install.sh --no-start
+          && patchtide version | grep "${PATCHTIDE_VERSION#v}"
+          && patchtide scan
+          && sh install.sh --uninstall'
