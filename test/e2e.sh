@@ -31,7 +31,9 @@ pid() { systemctl show -p MainPID --value "$1"; }
 # deb NAME VERSION [PROGRAM]: adds a package to the repository.
 deb() {
 	local dir=$work/$1-$2
-	mkdir -p "$dir/DEBIAN" "$dir/usr/bin"
+	mkdir -p "$dir/DEBIAN" "$dir/usr/bin" "$dir/usr/share/doc/$1"
+	# dpkg drops a package that has no file of its own.
+	echo "$2" >"$dir/usr/share/doc/$1/version"
 	if [ $# = 3 ]; then
 		cp "$3" "$dir/usr/bin/demo-php"
 		printf '%s' "$2" >>"$dir/usr/bin/demo-php"
