@@ -1,0 +1,12 @@
+[Unit]
+Description=Check for security updates every hour
+Documentation=https://github.com/saman-ab/patchtide
+
+[Timer]
+OnCalendar=hourly
+# Spread the load on mirrors, and do not update a whole fleet in one moment.
+RandomizedDelaySec=15min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

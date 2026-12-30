@@ -1,0 +1,4 @@
+#!/bin/sh
+# Hourly run for systems without systemd, delayed by up to 15 minutes.
+sleep $(($(od -An -N2 -tu2 /dev/urandom) % 900))
+/usr/local/bin/patchtide run 2>&1 | logger -t patchtide

@@ -1,0 +1,14 @@
+[Unit]
+Description=Install security updates for language runtimes and system packages
+Documentation=https://github.com/saman-ab/patchtide
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/patchtide run
+Nice=10
+# On shutdown only patchtide gets the signal. It finishes a running package
+# transaction first, because cutting one off can leave the system broken.
+KillMode=process
+TimeoutStopSec=30min
