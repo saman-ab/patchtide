@@ -71,6 +71,9 @@ Good to know:
   and deploy them again.
 - **Application dependencies** (Composer, npm, pip, ...) are out of scope. Use
   Dependabot, Renovate or a similar tool in your repositories.
+- **Archives of Go and Node.js have to belong to root**, otherwise they are reported
+  but not updated. Plain `sudo tar -x` keeps the owner from the archive; correct it
+  with `chown -R root:root` or unpack with `--no-same-owner`.
 - CentOS Stream publishes no advisories. Set `updates = all` in `[system]` there.
 
 ## What happens in a run
@@ -97,8 +100,8 @@ versions. **Alpine has no rollback**, because its mirrors drop old versions. Dat
 that a new version already changed, such as a database format, is not restored.
 Keep your backups.
 
-A rollback also brings back the vulnerability that the update fixed. The report
-says so by listing the update as held back until a newer version is out.
+A rollback also brings back the vulnerability that the update fixed. The update is
+listed as held back in the reports until a newer version is out.
 
 ## Commands
 

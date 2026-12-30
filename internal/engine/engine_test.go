@@ -256,7 +256,7 @@ func TestAnnouncements(t *testing.T) {
 	if len(messages) != 2 {
 		t.Fatalf("got %d messages: %q", len(messages), messages)
 	}
-	if !strings.Contains(messages[0], "rolled back") || !strings.Contains(messages[1], "Held back") {
+	if !strings.Contains(messages[0], "app 1 -> 2") || !strings.Contains(messages[0], "rolled back") || !strings.Contains(messages[1], "Held back") {
 		t.Errorf("messages = %q", messages)
 	}
 }

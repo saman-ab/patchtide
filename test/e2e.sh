@@ -128,6 +128,13 @@ systemctl daemon-reload
 systemctl start demo-node.service
 old=$(pid demo-node.service)
 sed -i 's/^upstream =.*/upstream = go, nodejs/' /etc/patchtide/patchtide.conf
+# Never run or replace a file that others can change, but say so.
+chmod -R go-w /opt/demo-node /opt/demo-go
+chown nobody /opt/demo-node/bin/node
+expect 0 patchtide run
+/opt/demo-node/bin/node --version | grep "^$node_old\$" || fail "an unsafe installation was updated"
+patchtide check 2>/dev/null | grep 'Not safe: /opt/demo-node/bin/node' || fail "the unsafe installation is not reported"
+chown root /opt/demo-node/bin/node
 expect 0 patchtide run
 /opt/demo-node/bin/node --version | grep '^v22\.' | grep -v "^$node_old\$" || fail "Node.js was not updated"
 /opt/demo-go/bin/go version | grep -v "go$go_old " || fail "Go was not updated"

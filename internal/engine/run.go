@@ -27,12 +27,14 @@ type Report struct {
 	Host         string          `json:"host"`
 	Pending      []Item          `json:"pending,omitempty"` // only in notify mode
 	Changes      []pkgmgr.Change `json:"changes,omitempty"`
+	Rejected     []pkgmgr.Change `json:"rejected,omitempty"` // updates that were rolled back
 	Held         []Item          `json:"held,omitempty"`
 	Restarted    []string        `json:"restarted,omitempty"`
 	NeedsRestart []string        `json:"needs_restart,omitempty"`
 	RolledBack   bool            `json:"rolled_back,omitempty"`
 	Reboot       bool            `json:"reboot_required,omitempty"`
 	Ended        []Ended         `json:"ended,omitempty"`
+	Unsafe       []string        `json:"unsafe,omitempty"`
 	Problems     []string        `json:"problems,omitempty"`
 }
 
@@ -70,7 +72,7 @@ func (e *Engine) Execute(ctx context.Context, force bool) (*Report, error) {
 	if err != nil {
 		return nil, fmt.Errorf("looking for updates: %w", err)
 	}
-	rep.Held, rep.Ended = plan.Held, plan.Ended
+	rep.Held, rep.Ended, rep.Unsafe = plan.Held, plan.Ended, plan.Unsafe
 	rep.Problems = append(rep.Problems, plan.Problems...)
 
 	if e.Cfg.Mode == "notify" {
@@ -229,8 +231,7 @@ func (e *Engine) rollback(ctx context.Context, before map[string]string, changes
 			rep.problem("rolling back %s: %v", r.item.ID, err)
 			continue
 		}
-		rep.RolledBack = true
-		data.Rejected[r.item.ID] = r.item.Candidate
+		rep.reject(data, pkgmgr.Change{ID: r.item.ID, From: r.item.Current, To: r.item.Candidate})
 	}
 	packages := changes[:len(changes)-len(replaced)]
 	if len(packages) > 0 {
@@ -244,8 +245,7 @@ func (e *Engine) rollback(ctx context.Context, before map[string]string, changes
 		}
 		for _, c := range packages {
 			if c.From != "" && after[c.ID] == before[c.ID] {
-				rep.RolledBack = true
-				data.Rejected[c.ID] = c.To
+				rep.reject(data, c)
 			}
 		}
 		rep.Changes = pkgmgr.Diff(before, after)
@@ -268,6 +268,13 @@ func (e *Engine) rollback(ctx context.Context, before map[string]string, changes
 	if still := e.verify(ctx, base); len(still) > 0 {
 		rep.problem("still broken after the rollback, so the update may not be the cause: %s", strings.Join(still, "; "))
 	}
+}
+
+// reject remembers an update that was rolled back.
+func (r *Report) reject(data *state.Data, c pkgmgr.Change) {
+	r.RolledBack = true
+	r.Rejected = append(r.Rejected, c)
+	data.Rejected[c.ID] = c.To
 }
 
 // baseline is the condition of the server before the update.
@@ -415,6 +422,7 @@ func (r *Report) openIssues() string {
 	}
 	add("problem ", r.Problems...)
 	add("restart ", r.NeedsRestart...)
+	add("unsafe ", r.Unsafe...)
 	if r.Reboot {
 		add("reboot", "")
 	}
@@ -452,19 +460,13 @@ func (r *Report) Text() string {
 		}
 	}
 	section("Problems", r.Problems)
-	section("Changed", describe(r.Changes, func(c pkgmgr.Change) string {
-		switch {
-		case c.From == "":
-			return c.ID + " " + c.To + " (new)"
-		case c.To == "":
-			return c.ID + " " + c.From + " (removed)"
-		}
-		return c.ID + " " + c.From + " -> " + c.To
-	}))
+	section("Rolled back", describe(r.Rejected, pkgmgr.Change.String))
+	section("Changed", describe(r.Changes, pkgmgr.Change.String))
 	section("Available", describe(r.Pending, Item.String))
 	section("Held back", describe(r.Held, Item.String))
 	section("Restarted", r.Restarted)
 	section("Restart these yourself, they still run old code", r.NeedsRestart)
+	section("Not safe to update, only root may be able to change these files", r.Unsafe)
 	section("End of life", describe(r.Ended, Ended.String))
 	if r.Reboot {
 		line("\nA reboot is required to finish the updates.")

@@ -27,6 +27,16 @@ type Change struct {
 	To   string `json:"to,omitempty"`
 }
 
+func (c Change) String() string {
+	switch {
+	case c.From == "":
+		return c.ID + " " + c.To + " (new)"
+	case c.To == "":
+		return c.ID + " " + c.From + " (removed)"
+	}
+	return c.ID + " " + c.From + " -> " + c.To
+}
+
 // ErrNoRollback means the package manager cannot return to an old version.
 var ErrNoRollback = errors.New("the previous package versions are not available")
 

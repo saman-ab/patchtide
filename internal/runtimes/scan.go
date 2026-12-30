@@ -43,9 +43,9 @@ var binaryDirs = []string{
 type OwnerFunc func(ctx context.Context, path string) (pkg string, ok bool)
 
 // Scan finds installed runtimes. Problems with single binaries are passed to
-// warn and do not stop the scan.
-func Scan(ctx context.Context, run sys.Runner, owner OwnerFunc, warn func(string, ...any)) []Found {
-	var found []Found
+// warn and do not stop the scan. unsafe describes Go and Node.js archives that
+// would be updated if only root could change them.
+func Scan(ctx context.Context, run sys.Runner, owner OwnerFunc, warn func(string, ...any)) (found []Found, unsafe []string) {
 	seen := map[string]bool{}
 	for _, pattern := range binaryDirs {
 		dirs, _ := filepath.Glob(pattern)
@@ -64,6 +64,13 @@ func Scan(ctx context.Context, run sys.Runner, owner OwnerFunc, warn func(string
 					continue
 				}
 				seen[path] = true
+				if err := sys.RootOnly(path); err != nil {
+					warn("skipping %s: %v", path, err)
+					if _, packaged := owner(ctx, path); !packaged && upstreamSource(r.Key, path) != SourceUnmanaged {
+						unsafe = append(unsafe, path+" is not updated: "+err.Error())
+					}
+					continue
+				}
 				if f, ok := inspect(ctx, run, owner, warn, r, path); ok {
 					found = append(found, f)
 				}
@@ -76,7 +83,7 @@ func Scan(ctx context.Context, run sys.Runner, owner OwnerFunc, warn func(string
 		}
 		return Compare(found[i].Version, found[j].Version) < 0
 	})
-	return found
+	return found, unsafe
 }
 
 func byBinary(name string) *Runtime {
@@ -89,10 +96,6 @@ func byBinary(name string) *Runtime {
 }
 
 func inspect(ctx context.Context, run sys.Runner, owner OwnerFunc, warn func(string, ...any), r *Runtime, path string) (Found, bool) {
-	if err := sys.RootOnly(path); err != nil {
-		warn("skipping %s: %v", path, err)
-		return Found{}, false
-	}
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
 	res, err := run.Run(ctx, path, r.versionArgs...)

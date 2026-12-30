@@ -198,7 +198,7 @@ func printJSON(v any) error {
 }
 
 func scan(ctx context.Context, e *engine.Engine, asJSON bool) error {
-	found := e.Scan(ctx)
+	found, _ := e.Scan(ctx) // skipped files are logged
 	if asJSON {
 		return printJSON(found)
 	}
@@ -274,6 +274,9 @@ func printPlan(p *engine.Plan) {
 	for _, i := range p.Ended {
 		fmt.Println("End of life:", i)
 	}
+	for _, i := range p.Unsafe {
+		fmt.Println("Not safe:", i)
+	}
 	for _, i := range p.Problems {
 		fmt.Println("Problem:", i)
 	}
@@ -297,7 +300,7 @@ func history(store state.Store, n int, asJSON bool) error {
 		}
 		fmt.Printf("%s  %s\n", entry.Time.Local().Format("2006-01-02 15:04"), title)
 		for _, c := range entry.Changes {
-			fmt.Printf("  %s %s -> %s\n", c.ID, c.From, c.To)
+			fmt.Println(" ", c)
 		}
 		for _, u := range entry.Restarted {
 			fmt.Println("  restarted", u)

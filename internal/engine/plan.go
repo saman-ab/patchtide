@@ -69,6 +69,7 @@ type Plan struct {
 	Upstream []UpstreamItem `json:"upstream"`
 	Held     []Item         `json:"held"`
 	Ended    []Ended        `json:"ended"`
+	Unsafe   []string       `json:"unsafe"`
 	Problems []string       `json:"problems"`
 }
 
@@ -116,8 +117,8 @@ func Select(c *config.Config, updates []pkgmgr.Update, rejected map[string]strin
 	return apply, held
 }
 
-// Scan lists the installed runtimes.
-func (e *Engine) Scan(ctx context.Context) []runtimes.Found {
+// Scan lists the installed runtimes, and those that are not safe to update.
+func (e *Engine) Scan(ctx context.Context) (found []runtimes.Found, unsafe []string) {
 	return runtimes.Scan(ctx, e.Run, e.Packages.Owner, e.Log)
 }
 
@@ -133,8 +134,12 @@ func (e *Engine) Plan(ctx context.Context, rejected map[string]string) (*Plan, e
 		return p, nil
 	}
 
+	found, unsafe := e.Scan(ctx)
+	if len(e.Cfg.Upstream) > 0 {
+		p.Unsafe = unsafe
+	}
 	checked := map[string]bool{}
-	for _, f := range e.Scan(ctx) {
+	for _, f := range found {
 		if !wantsRuntime(e.Cfg, f.Runtime) {
 			continue
 		}
